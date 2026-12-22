@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chuyển Văn Bản Sang Giọng Nói Tiếng Việt</title>
+    <title>Chuyển Văn Bản Sang Giọng Nói AI Tiếng Việt</title>
     <!-- Tải Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Tải Google Font Inter hỗ trợ tốt tiếng Việt -->
@@ -62,29 +62,37 @@
         }
         .speaking-bar:nth-child(2) { animation-delay: 0.2s; }
         .speaking-bar:nth-child(3) { animation-delay: 0.4s; }
+        /* Hiệu ứng xoay khi đang tải */
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        .spinner {
+            animation: spin 0.8s linear infinite;
+        }
     </style>
 </head>
 <body class="bg-slate-50 text-slate-800 font-sans min-h-screen flex flex-col">
 
-    <!-- Header -->
+    <!-- Header tối giản -->
     <header class="bg-white border-b border-slate-200 sticky top-0 z-10 shadow-sm">
-        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shadow-blue-200 shrink-0">
-                    <!-- Icon Micro SVG -->
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
                     </svg>
                 </div>
                 <div>
-                    <h1 class="text-xl font-bold text-slate-900 leading-tight">Giọng Đọc AI Tiếng Việt</h1>
-                    <p class="text-xs text-slate-500">Chuyển văn bản sang giọng nói tức thì • Không cần đăng nhập</p>
+                    <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">Giọng Đọc AI Tiếng Việt</h1>
+                    <p class="text-xs text-slate-500">Chuyển văn bản sang giọng nói tự nhiên • Không cần đăng nhập</p>
                 </div>
             </div>
+
             <!-- Trạng thái hoạt động -->
-            <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 self-start sm:self-auto transition-colors">
+            <div id="statusBadge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 transition-colors shrink-0">
                 <span id="statusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
-                <div id="speakingBars" class="hidden items-center gap-0.5 h-5">
+                <div id="loadingSpinner" class="hidden w-3.5 h-3.5 border-2 border-blue-600 border-t-transparent rounded-full spinner"></div>
+                <div id="speakingBars" class="hidden items-center gap-0.5 h-4">
                     <span class="w-1 bg-blue-600 rounded-full speaking-bar"></span>
                     <span class="w-1 bg-blue-600 rounded-full speaking-bar"></span>
                     <span class="w-1 bg-blue-600 rounded-full speaking-bar"></span>
@@ -95,250 +103,119 @@
     </header>
 
     <!-- Nội dung chính -->
-    <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <main class="flex-1 max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-5">
 
         <!-- Hộp thông báo (thay thế cho alert) -->
-        <div id="toastBox" class="hidden rounded-xl p-4 text-sm font-medium border flex items-center justify-between gap-3 transition-all">
+        <div id="toastBox" class="hidden rounded-xl p-3.5 text-sm font-medium border flex items-center justify-between gap-3 transition-all">
             <span id="toastMessage"></span>
-            <button onclick="hideToast()" class="text-current opacity-70 hover:opacity-100 font-bold px-2">&times;</button>
+            <button type="button" onclick="hideToast()" class="text-current opacity-70 hover:opacity-100 font-bold px-2">&times;</button>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            <!-- Cột trái: Ô nhập văn bản & Điều khiển phát -->
-            <div class="lg:col-span-7 space-y-5">
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-                    <!-- Thanh công cụ văn bản -->
-                    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
-                        <label for="textInput" class="text-sm font-semibold text-slate-700">Nội dung cần đọc</label>
-                        <div class="flex items-center gap-2">
-                            <button id="btnSample" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors">
-                                Chèn văn bản mẫu
-                            </button>
-                            <button id="btnClear" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-slate-200 transition-colors">
-                                Xóa nhanh
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Textarea -->
-                    <textarea id="textInput" rows="10"
-                        placeholder="Nhập hoặc dán đoạn văn bản tiếng Việt của bạn vào đây để chuyển thành giọng nói..."
-                        class="w-full p-4 sm:p-5 text-slate-800 text-base leading-relaxed resize-y focus:outline-none placeholder:text-slate-400"
-                    ></textarea>
-
-                    <!-- Thanh thống kê ký tự & số từ -->
-                    <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
-                        <div class="flex items-center gap-4">
-                            <span>Số từ: <strong id="wordCount" class="text-slate-700">0</strong></span>
-                            <span>Số ký tự: <strong id="charCount" class="text-slate-700">0</strong></span>
-                        </div>
-                        <span id="selectedProfileLabel" class="font-medium text-blue-600 truncate max-w-[180px] sm:max-w-xs">MC Nam</span>
-                    </div>
-                </div>
-
-                <!-- Các nút điều khiển phát -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
-                    <div class="grid grid-cols-3 gap-3">
-                        <button id="btnPlay" type="button"
-                            class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold text-sm sm:text-base shadow-sm shadow-blue-200 transition-all">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
-                            </svg>
-                            <span>Đọc</span>
-                        </button>
-
-                        <button id="btnPause" type="button" disabled
-                            class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold text-sm sm:text-base transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                            <svg id="pauseIcon" xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
-                            </svg>
-                            <span id="pauseText">Tạm dừng</span>
-                        </button>
-
-                        <button id="btnStop" type="button" disabled
-                            class="flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-700 border border-slate-200 font-semibold text-sm sm:text-base transition-all disabled:opacity-40 disabled:cursor-not-allowed">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
-                                <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" />
-                            </svg>
-                            <span>Dừng</span>
-                        </button>
-                    </div>
+        <!-- Khung nhập văn bản -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <!-- Thanh công cụ -->
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                <label for="textInput" class="text-sm font-semibold text-slate-700">Nội dung tiếng Việt</label>
+                <div class="flex items-center gap-2">
+                    <button id="btnSample" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-100 border border-blue-200 transition-colors">
+                        Chèn văn bản mẫu
+                    </button>
+                    <button id="btnClear" type="button" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-white text-slate-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 border border-slate-200 transition-colors">
+                        Xóa văn bản
+                    </button>
                 </div>
             </div>
 
-            <!-- Cột phải: Chọn giọng & Thông số âm thanh -->
-            <div class="lg:col-span-5 space-y-5">
-                <!-- Chọn nhóm giọng đọc -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
-                    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">1. Chọn kiểu giọng đọc</h2>
+            <!-- Ô nhập -->
+            <textarea id="textInput" rows="8"
+                placeholder="Nhập hoặc dán văn bản tiếng Việt của bạn vào đây để AI đọc tự nhiên..."
+                class="w-full p-4 sm:p-5 text-slate-800 text-base leading-relaxed resize-y focus:outline-none placeholder:text-slate-400"
+            ></textarea>
 
-                    <!-- Nhóm 1: MC -->
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 mb-2">Dẫn chương trình (MC)</p>
-                        <div class="grid grid-cols-2 gap-2" id="groupMC"></div>
-                    </div>
-
-                    <!-- Nhóm 2: Giọng Nữ -->
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 mb-2">Giọng Nữ vùng miền</p>
-                        <div class="grid grid-cols-3 gap-2" id="groupFemale"></div>
-                    </div>
-
-                    <!-- Nhóm 3: Giọng Nam -->
-                    <div>
-                        <p class="text-xs font-semibold text-slate-500 mb-2">Giọng Nam vùng miền</p>
-                        <div class="grid grid-cols-3 gap-2" id="groupMale"></div>
-                    </div>
-
-                    <!-- Ghi chú kỹ thuật -->
-                    <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3 text-xs text-slate-600 leading-relaxed">
-                        <strong class="text-blue-800">Lưu ý nhỏ:</strong> Ứng dụng hoạt động trực tiếp trên trình duyệt (không cần server). Độ chuẩn của chất giọng vùng miền phụ thuộc vào gói giọng tiếng Việt có sẵn trên hệ điều hành của bạn. Hệ thống sẽ tự động chọn giọng <code>vi-VN</code> tốt nhất trên máy và tinh chỉnh cao độ (Pitch) + tốc độ để mô phỏng rõ từng kiểu giọng.
-                    </div>
+            <!-- Thống kê -->
+            <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
+                <div class="flex items-center gap-4">
+                    <span>Số từ: <strong id="wordCount" class="text-slate-700">0</strong></span>
+                    <span>Số ký tự: <strong id="charCount" class="text-slate-700">0</strong></span>
                 </div>
+                <span class="font-medium text-blue-600">Giọng AI: Hiện đại (Tự nhiên)</span>
+            </div>
+        </div>
 
-                <!-- Tinh chỉnh tốc độ & cao độ -->
-                <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-5">
-                    <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">2. Điều chỉnh âm thanh</h2>
-
-                    <!-- Speed / Rate -->
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label for="rateSlider" class="text-sm font-medium text-slate-700">Tốc độ đọc (Speed)</label>
-                            <span id="rateValue" class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-sm tabular-nums">1.00x</span>
-                        </div>
-                        <input type="range" id="rateSlider" min="0.5" max="2.5" step="0.05" value="1.0" class="w-full">
-                        <div class="flex justify-between text-[11px] text-slate-400 font-medium">
-                            <span>0.5x (Chậm)</span>
-                            <span>1.0x (Chuẩn)</span>
-                            <span>2.5x (Rất nhanh)</span>
-                        </div>
-                    </div>
-
-                    <!-- Pitch -->
-                    <div class="space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label for="pitchSlider" class="text-sm font-medium text-slate-700">Cao độ (Pitch)</label>
-                            <span id="pitchValue" class="px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-sm tabular-nums">1.00</span>
-                        </div>
-                        <input type="range" id="pitchSlider" min="0.5" max="1.6" step="0.05" value="1.0" class="w-full">
-                        <div class="flex justify-between text-[11px] text-slate-400 font-medium">
-                            <span>0.5 (Trầm ấm)</span>
-                            <span>1.0 (Tự nhiên)</span>
-                            <span>1.6 (Cao thanh)</span>
-                        </div>
-                    </div>
-
-                    <!-- Danh sách giọng thực tế của trình duyệt -->
-                    <div class="pt-3 border-t border-slate-100 space-y-2">
-                        <div class="flex items-center justify-between">
-                            <label for="voiceSelect" class="text-xs font-semibold text-slate-600">Giọng nền trên trình duyệt / máy</label>
-                            <span id="voiceCountBadge" class="text-[11px] text-slate-400">Đang tải...</span>
-                        </div>
-                        <select id="voiceSelect" class="w-full text-xs sm:text-sm p-2.5 rounded-xl border border-slate-200 bg-slate-50 text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500">
-                            <option value="">Tự động chọn giọng tiếng Việt tốt nhất</option>
-                        </select>
-                    </div>
+        <!-- Khung điều chỉnh tốc độ & Nút điều khiển -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-6 space-y-6">
+            <!-- Thanh trượt tốc độ đọc -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <label for="rateSlider" class="text-sm font-semibold text-slate-700">Tốc độ đọc</label>
+                    <span id="rateValue" class="px-2.5 py-0.5 rounded-md bg-blue-50 text-blue-700 font-bold text-sm tabular-nums">1.00x</span>
                 </div>
+                <input type="range" id="rateSlider" min="0.5" max="2.5" step="0.05" value="1.0" class="w-full">
+                <div class="flex justify-between text-[11px] text-slate-400 font-medium">
+                    <span>0.5x (Chậm)</span>
+                    <span>1.0x (Chuẩn)</span>
+                    <span>1.5x (Nhanh)</span>
+                    <span>2.5x (Rất nhanh)</span>
+                </div>
+            </div>
+
+            <!-- Các nút điều khiển -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100">
+                <button id="btnPlay" type="button"
+                    class="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 active:scale-[0.98] text-white font-semibold text-sm shadow-sm shadow-blue-200 transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd" />
+                    </svg>
+                    <span id="playText">Phát giọng AI</span>
+                </button>
+
+                <button id="btnPause" type="button" disabled
+                    class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd" />
+                    </svg>
+                    <span id="pauseText">Tạm dừng</span>
+                </button>
+
+                <button id="btnStop" type="button" disabled
+                    class="flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-slate-100 hover:bg-red-50 hover:text-red-600 hover:border-red-200 text-slate-700 border border-slate-200 font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8 7a1 1 0 00-1 1v4a1 1 0 001 1h4a1 1 0 001-1V8a1 1 0 00-1-1H8z" clip-rule="evenodd" />
+                    </svg>
+                    <span>Dừng</span>
+                </button>
+
+                <button id="btnDownload" type="button" disabled
+                    class="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold text-sm transition-all disabled:opacity-40 disabled:cursor-not-allowed">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Tải về (.wav)</span>
+                </button>
             </div>
         </div>
     </main>
 
     <!-- Footer -->
     <footer class="bg-white border-t border-slate-200 py-4 mt-8">
-        <div class="max-w-5xl mx-auto px-4 text-center text-xs text-slate-400">
-            Sử dụng công nghệ Web Speech API của trình duyệt • Dữ liệu văn bản không bao giờ rời khỏi thiết bị của bạn.
+        <div class="max-w-3xl mx-auto px-4 text-center text-xs text-slate-400">
+            Sử dụng công nghệ Gemini AI TTS • Không yêu cầu đăng nhập hay lưu trữ dữ liệu.
         </div>
     </footer>
 
     <script>
         // ============================================================
-        // CẤU HÌNH CÁC MẪU GIỌNG ĐỌC (PROFILES)
+        // CẤU HÌNH API & TRẠNG THÁI
         // ============================================================
-        const VOICE_PROFILES = [
-            // Nhóm MC
-            {
-                id: 'mc_nam',
-                group: 'groupMC',
-                name: 'MC Nam',
-                desc: 'Trầm ấm, rõ ràng',
-                genderHint: 'male',
-                pitch: 0.78,
-                rate: 0.96
-            },
-            {
-                id: 'mc_nu',
-                group: 'groupMC',
-                name: 'MC Nữ',
-                desc: 'Truyền cảm, sang trọng',
-                genderHint: 'female',
-                pitch: 1.12,
-                rate: 0.98
-            },
-            // Nhóm Nữ vùng miền
-            {
-                id: 'nu_bac',
-                group: 'groupFemale',
-                name: 'Nữ Bắc',
-                desc: 'Thanh lịch, chuẩn',
-                genderHint: 'female',
-                pitch: 1.22,
-                rate: 1.02
-            },
-            {
-                id: 'nu_trung',
-                group: 'groupFemale',
-                name: 'Nữ Trung',
-                desc: 'Nhẹ nhàng, sâu lắng',
-                genderHint: 'female',
-                pitch: 1.08,
-                rate: 0.90
-            },
-            {
-                id: 'nu_nam',
-                group: 'groupFemale',
-                name: 'Nữ Nam',
-                desc: 'Ngọt ngào, thân thiện',
-                genderHint: 'female',
-                pitch: 1.32,
-                rate: 1.06
-            },
-            // Nhóm Nam vùng miền
-            {
-                id: 'nam_bac',
-                group: 'groupMale',
-                name: 'Nam Bắc',
-                desc: 'Mạnh mẽ, dứt khoát',
-                genderHint: 'male',
-                pitch: 0.85,
-                rate: 1.04
-            },
-            {
-                id: 'nam_trung',
-                group: 'groupMale',
-                name: 'Nam Trung',
-                desc: 'Chắc nịch, chậm rãi',
-                genderHint: 'male',
-                pitch: 0.72,
-                rate: 0.88
-            },
-            {
-                id: 'nam_nam',
-                group: 'groupMale',
-                name: 'Nam Nam',
-                desc: 'Hào sảng, gần gũi',
-                genderHint: 'male',
-                pitch: 0.92,
-                rate: 1.08
-            }
-        ];
+        const apiKey = ""; // Canvas tự động cung cấp khóa API khi chạy
+        const TTS_MODEL = "gemini-2.5-flash-preview-tts";
+        const AI_VOICE_NAME = "Aoede"; // Giọng AI hiện đại, mượt mà và tự nhiên
 
-        const SAMPLE_TEXT = `Xin chào các bạn! Sáng sớm ở thành phố, gần các văn phòng nộp hồ sơ visa, một loài chim đặc biệt bắt đầu ngày làm việc. Đây là Cò Bao, chuyên gia tự phong với khẩu hiệu "bao đậu một trăm phần trăm". Tuy nhiên, điều duy nhất mà Cò Bao sợ nhất chính là thông tin chính thống từ cơ quan lãnh sự. Hãy luôn kiểm chứng kỹ trước khi tin nhé!`;
+        const SAMPLE_TEXT = `Xin chào các bạn! Sáng sớm ở thành phố, gần các văn phòng nộp hồ sơ visa, một loài chim đặc biệt bắt đầu ngày làm việc. Đây là Cò Bao, chuyên gia tự phong với khẩu hiệu bao đậu một trăm phần trăm. Tuy nhiên, điều duy nhất mà Cò Bao sợ nhất chính là thông tin chính thống từ cơ quan lãnh sự. Hãy luôn kiểm chứng kỹ trước khi tin nhé!`;
 
-        // Biến trạng thái toàn cục
-        const synth = window.speechSynthesis;
-        let availableVoices = [];
-        let selectedProfileId = 'mc_nam';
-        let currentUtterance = null;
+        let audioElement = new Audio();
+        let currentAudioUrl = null;
+        let lastGeneratedText = "";
 
         // Tham chiếu DOM
         const textInput = document.getElementById('textInput');
@@ -346,21 +223,19 @@
         const charCountEl = document.getElementById('charCount');
         const rateSlider = document.getElementById('rateSlider');
         const rateValue = document.getElementById('rateValue');
-        const pitchSlider = document.getElementById('pitchSlider');
-        const pitchValue = document.getElementById('pitchValue');
-        const voiceSelect = document.getElementById('voiceSelect');
-        const voiceCountBadge = document.getElementById('voiceCountBadge');
-        const selectedProfileLabel = document.getElementById('selectedProfileLabel');
 
         const btnSample = document.getElementById('btnSample');
         const btnClear = document.getElementById('btnClear');
         const btnPlay = document.getElementById('btnPlay');
+        const playText = document.getElementById('playText');
         const btnPause = document.getElementById('btnPause');
-        const btnStop = document.getElementById('btnStop');
         const pauseText = document.getElementById('pauseText');
+        const btnStop = document.getElementById('btnStop');
+        const btnDownload = document.getElementById('btnDownload');
 
         const statusBadge = document.getElementById('statusBadge');
         const statusDot = document.getElementById('statusDot');
+        const loadingSpinner = document.getElementById('loadingSpinner');
         const speakingBars = document.getElementById('speakingBars');
         const statusText = document.getElementById('statusText');
 
@@ -368,11 +243,11 @@
         const toastMessage = document.getElementById('toastMessage');
 
         // ============================================================
-        // HỖ TRỢ HIỂN THỊ THÔNG BÁO (KHÔNG DÙNG ALERT)
+        // HÀM TIỆN ÍCH GIAO DIỆN
         // ============================================================
         function showToast(message, type = 'warning') {
             toastMessage.textContent = message;
-            toastBox.className = 'rounded-xl p-4 text-sm font-medium border flex items-center justify-between gap-3 transition-all ';
+            toastBox.className = 'rounded-xl p-3.5 text-sm font-medium border flex items-center justify-between gap-3 transition-all ';
             if (type === 'error') {
                 toastBox.className += 'bg-red-50 text-red-700 border-red-200';
             } else if (type === 'info') {
@@ -386,116 +261,6 @@
             toastBox.classList.add('hidden');
         }
 
-        // ============================================================
-        // KHỞI TẠO CÁC THẺ CHỌN GIỌNG ĐỌC
-        // ============================================================
-        function renderVoiceProfiles() {
-            VOICE_PROFILES.forEach(profile => {
-                const container = document.getElementById(profile.group);
-                if (!container) return;
-
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.dataset.profileId = profile.id;
-                btn.className = 'voice-card text-left p-2.5 rounded-xl border transition-all focus:outline-none';
-                btn.innerHTML = `
-                    <div class="text-xs sm:text-sm font-semibold leading-tight">${profile.name}</div>
-                    <div class="text-[11px] opacity-75 mt-0.5 truncate">${profile.desc}</div>
-                `;
-                btn.addEventListener('click', () => selectProfile(profile.id));
-                container.appendChild(btn);
-            });
-            updateActiveProfileUI();
-        }
-
-        function selectProfile(id) {
-            selectedProfileId = id;
-            const profile = VOICE_PROFILES.find(p => p.id === id);
-            if (!profile) return;
-
-            // Áp dụng thông số gợi ý của giọng đọc
-            pitchSlider.value = profile.pitch;
-            rateSlider.value = profile.rate;
-            updateSliderLabels();
-            updateActiveProfileUI();
-            selectedProfileLabel.textContent = `${profile.name} (${profile.desc})`;
-        }
-
-        function updateActiveProfileUI() {
-            document.querySelectorAll('.voice-card').forEach(btn => {
-                if (btn.dataset.profileId === selectedProfileId) {
-                    btn.className = 'voice-card text-left p-2.5 rounded-xl border-2 border-blue-600 bg-blue-50 text-blue-900 shadow-sm transition-all focus:outline-none';
-                } else {
-                    btn.className = 'voice-card text-left p-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:border-blue-300 hover:bg-slate-50 transition-all focus:outline-none';
-                }
-            });
-        }
-
-        // ============================================================
-        // TẢI DANH SÁCH GIỌNG TỪ TRÌNH DUYỆT (WEB SPEECH API)
-        // ============================================================
-        function loadVoices() {
-            if (!synth) {
-                showToast('Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng thử Google Chrome, Edge hoặc Safari mới nhất.', 'error');
-                return;
-            }
-            availableVoices = synth.getVoices();
-            const viVoices = availableVoices.filter(v => v.lang.toLowerCase().includes('vi'));
-
-            voiceSelect.innerHTML = '<option value="">Tự động chọn giọng tiếng Việt tốt nhất</option>';
-
-            const listToShow = viVoices.length > 0 ? viVoices : availableVoices;
-            listToShow.forEach(voice => {
-                const option = document.createElement('option');
-                option.value = voice.name;
-                option.textContent = `${voice.name} (${voice.lang})${voice.default ? ' - Mặc định' : ''}`;
-                voiceSelect.appendChild(option);
-            });
-
-            if (viVoices.length > 0) {
-                voiceCountBadge.textContent = `Tìm thấy ${viVoices.length} giọng tiếng Việt`;
-                voiceCountBadge.className = 'text-[11px] font-medium text-emerald-600';
-            } else if (availableVoices.length > 0) {
-                voiceCountBadge.textContent = `Không có gói vi-VN riêng (dùng fallback)`;
-                voiceCountBadge.className = 'text-[11px] font-medium text-amber-600';
-            } else {
-                voiceCountBadge.textContent = 'Đang chờ trình duyệt...';
-            }
-        }
-
-        if (synth && synth.onvoiceschanged !== undefined) {
-            synth.onvoiceschanged = loadVoices;
-        }
-
-        // Chọn giọng tốt nhất phù hợp với profile
-        function getBestVoiceForProfile(profile) {
-            // Nếu người dùng tự chọn cụ thể trong dropdown
-            const manualVoiceName = voiceSelect.value;
-            if (manualVoiceName) {
-                return availableVoices.find(v => v.name === manualVoiceName) || null;
-            }
-
-            const viVoices = availableVoices.filter(v => v.lang.toLowerCase().includes('vi'));
-            if (viVoices.length === 0) return availableVoices[0] || null;
-
-            // Cố gắng khớp từ khóa giới tính trong tên giọng nếu có nhiều hơn 1 giọng tiếng Việt
-            if (viVoices.length > 1) {
-                const maleKeywords = ['nam', 'minh', 'male', 'an', 'hung'];
-                const femaleKeywords = ['hoai', 'my', 'nu', 'female', 'linh', 'mai', 'google'];
-                const keywords = profile.genderHint === 'male' ? maleKeywords : femaleKeywords;
-
-                const matched = viVoices.find(v =>
-                    keywords.some(kw => v.name.toLowerCase().includes(kw))
-                );
-                if (matched) return matched;
-            }
-
-            return viVoices[0];
-        }
-
-        // ============================================================
-        // CẬP NHẬT TRẠNG THÁI & THỐNG KÊ
-        // ============================================================
         function updateCounts() {
             const text = textInput.value;
             charCountEl.textContent = text.length.toLocaleString('vi-VN');
@@ -504,119 +269,274 @@
             wordCountEl.textContent = words.toLocaleString('vi-VN');
         }
 
-        function updateSliderLabels() {
-            rateValue.textContent = `${parseFloat(rateSlider.value).toFixed(2)}x`;
-            pitchValue.textContent = parseFloat(pitchSlider.value).toFixed(2);
+        function updateRate() {
+            const rate = parseFloat(rateSlider.value);
+            rateValue.textContent = `${rate.toFixed(2)}x`;
+            // Áp dụng ngay lập tức nếu đang có file âm thanh
+            if (audioElement) {
+                audioElement.playbackRate = rate;
+            }
         }
 
-        function setPlaybackState(state) {
-            // state: 'idle' | 'speaking' | 'paused'
+        function setUIState(state) {
+            // state: 'idle' | 'loading' | 'playing' | 'paused'
+            statusDot.classList.add('hidden');
+            loadingSpinner.classList.add('hidden');
+            speakingBars.classList.add('hidden');
+            speakingBars.classList.remove('flex');
+
             if (state === 'idle') {
-                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 self-start sm:self-auto';
+                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 transition-colors shrink-0';
                 statusDot.className = 'w-2 h-2 rounded-full bg-slate-400';
                 statusDot.classList.remove('hidden');
-                speakingBars.classList.add('hidden');
-                speakingBars.classList.remove('flex');
                 statusText.textContent = 'Sẵn sàng';
 
                 btnPlay.disabled = false;
+                playText.textContent = 'Phát giọng AI';
+                btnPause.disabled = true;
+                pauseText.textContent = 'Tạm dừng';
+                btnStop.disabled = true;
+                btnDownload.disabled = !currentAudioUrl;
+            } else if (state === 'loading') {
+                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 transition-colors shrink-0';
+                loadingSpinner.classList.remove('hidden');
+                statusText.textContent = 'Đang tạo giọng AI...';
+
+                btnPlay.disabled = true;
+                playText.textContent = 'Đang tạo...';
                 btnPause.disabled = true;
                 btnStop.disabled = true;
-                pauseText.textContent = 'Tạm dừng';
-            } else if (state === 'speaking') {
-                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 self-start sm:self-auto';
-                statusDot.classList.add('hidden');
+                btnDownload.disabled = true;
+            } else if (state === 'playing') {
+                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50 text-blue-700 border border-blue-200 transition-colors shrink-0';
                 speakingBars.classList.remove('hidden');
                 speakingBars.classList.add('flex');
-                statusText.textContent = 'Đang đọc...';
+                statusText.textContent = 'Đang phát...';
 
                 btnPlay.disabled = false;
+                playText.textContent = 'Phát lại';
                 btnPause.disabled = false;
-                btnStop.disabled = false;
                 pauseText.textContent = 'Tạm dừng';
+                btnStop.disabled = false;
+                btnDownload.disabled = !currentAudioUrl;
             } else if (state === 'paused') {
-                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 self-start sm:self-auto';
+                statusBadge.className = 'inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 text-amber-700 border border-amber-200 transition-colors shrink-0';
                 statusDot.className = 'w-2 h-2 rounded-full bg-amber-500';
                 statusDot.classList.remove('hidden');
-                speakingBars.classList.add('hidden');
-                speakingBars.classList.remove('flex');
                 statusText.textContent = 'Đã tạm dừng';
 
                 btnPlay.disabled = false;
+                playText.textContent = 'Phát lại';
                 btnPause.disabled = false;
-                btnStop.disabled = false;
                 pauseText.textContent = 'Tiếp tục';
+                btnStop.disabled = false;
+                btnDownload.disabled = !currentAudioUrl;
             }
         }
 
         // ============================================================
-        // HÀM ĐIỀU KHIỂN ĐỌC (PLAY / PAUSE / STOP)
+        // CHUYỂN ĐỔI PCM16 BASE64 SANG FILE WAV
         // ============================================================
-        function speakText() {
-            hideToast();
-            if (!synth) {
-                showToast('Trình duyệt không hỗ trợ đọc văn bản.', 'error');
-                return;
+        function base64ToArrayBuffer(base64) {
+            const binaryString = atob(base64);
+            const len = binaryString.length;
+            const bytes = new Uint8Array(len);
+            for (let i = 0; i < len; i++) {
+                bytes[i] = binaryString.charCodeAt(i);
+            }
+            return bytes.buffer;
+        }
+
+        function writeString(view, offset, string) {
+            for (let i = 0; i < string.length; i++) {
+                view.setUint8(offset + i, string.charCodeAt(i));
+            }
+        }
+
+        function pcmToWav(pcm16, sampleRate = 24000) {
+            const numChannels = 1;
+            const bytesPerSample = 2;
+            const blockAlign = numChannels * bytesPerSample;
+            const byteRate = sampleRate * blockAlign;
+            const dataSize = pcm16.length * bytesPerSample;
+            const buffer = new ArrayBuffer(44 + dataSize);
+            const view = new DataView(buffer);
+
+            // Header RIFF
+            writeString(view, 0, 'RIFF');
+            view.setUint32(4, 36 + dataSize, true);
+            writeString(view, 8, 'WAVE');
+
+            // Chunk fmt
+            writeString(view, 12, 'fmt ');
+            view.setUint32(16, 16, true); // Kích thước chunk fmt
+            view.setUint16(20, 1, true); // Định dạng PCM
+            view.setUint16(22, numChannels, true);
+            view.setUint32(24, sampleRate, true);
+            view.setUint32(28, byteRate, true);
+            view.setUint16(32, blockAlign, true);
+            view.setUint16(34, 16, true); // 16-bit
+
+            // Chunk data
+            writeString(view, 36, 'data');
+            view.setUint32(40, dataSize, true);
+
+            let offset = 44;
+            for (let i = 0; i < pcm16.length; i++, offset += 2) {
+                view.setInt16(offset, pcm16[i], true);
             }
 
+            return new Blob([buffer], { type: 'audio/wav' });
+        }
+
+        // ============================================================
+        // GỌI GEMINI TTS API VỚI EXPONENTIAL BACKOFF
+        // ============================================================
+        async function fetchWithRetry(url, options, maxRetries = 3) {
+            let delay = 1000;
+            for (let i = 0; i < maxRetries; i++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) return response;
+                    if (response.status === 429 || response.status >= 500) {
+                        if (i === maxRetries - 1) return response;
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                        continue;
+                    }
+                    return response;
+                } catch (err) {
+                    if (i === maxRetries - 1) throw err;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2;
+                }
+            }
+        }
+
+        async function generateAndPlay() {
+            hideToast();
             const text = textInput.value.trim();
             if (!text) {
-                showToast('Vui lòng nhập văn bản hoặc nhấn "Chèn văn bản mẫu" trước khi đọc.', 'warning');
+                showToast('Vui lòng nhập văn bản tiếng Việt hoặc nhấn "Chèn văn bản mẫu".', 'warning');
                 textInput.focus();
                 return;
             }
 
-            // Hủy tác vụ đọc cũ nếu đang chạy
-            synth.cancel();
-
-            const profile = VOICE_PROFILES.find(p => p.id === selectedProfileId) || VOICE_PROFILES[0];
-            currentUtterance = new SpeechSynthesisUtterance(text);
-            currentUtterance.lang = 'vi-VN';
-            currentUtterance.rate = parseFloat(rateSlider.value);
-            currentUtterance.pitch = parseFloat(pitchSlider.value);
-
-            const chosenVoice = getBestVoiceForProfile(profile);
-            if (chosenVoice) {
-                currentUtterance.voice = chosenVoice;
+            // Nếu văn bản không đổi và đã có sẵn audio thì phát lại ngay lập tức
+            if (text === lastGeneratedText && currentAudioUrl) {
+                audioElement.currentTime = 0;
+                audioElement.playbackRate = parseFloat(rateSlider.value);
+                await audioElement.play();
+                setUIState('playing');
+                return;
             }
 
-            currentUtterance.onstart = () => setPlaybackState('speaking');
-            currentUtterance.onpause = () => setPlaybackState('paused');
-            currentUtterance.onresume = () => setPlaybackState('speaking');
-            currentUtterance.onend = () => setPlaybackState('idle');
-            currentUtterance.onerror = (event) => {
-                if (event.error !== 'interrupted' && event.error !== 'canceled') {
-                    showToast(`Đã xảy ra lỗi khi đọc: ${event.error}`, 'error');
-                }
-                setPlaybackState('idle');
-            };
+            // Dừng âm thanh hiện tại nếu có
+            audioElement.pause();
+            audioElement.currentTime = 0;
+            setUIState('loading');
 
-            synth.speak(currentUtterance);
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${TTS_MODEL}:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{
+                        parts: [{
+                            text: `Hãy đọc đoạn văn bản sau bằng giọng tiếng Việt hiện đại, tự nhiên, rõ ràng và truyền cảm:\n${text}`
+                        }]
+                    }],
+                    generationConfig: {
+                        responseModalities: ["AUDIO"],
+                        speechConfig: {
+                            voiceConfig: {
+                                prebuiltVoiceConfig: { voiceName: AI_VOICE_NAME }
+                            }
+                        }
+                    },
+                    model: TTS_MODEL
+                };
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Lỗi kết nối AI (Mã lỗi: ${response.status})`);
+                }
+
+                const result = await response.json();
+                const part = result?.candidates?.[0]?.content?.parts?.[0];
+                const audioData = part?.inlineData?.data;
+                const mimeType = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                if (!audioData || !mimeType.startsWith("audio/")) {
+                    throw new Error("Không nhận được dữ liệu âm thanh từ Gemini AI.");
+                }
+
+                const rateMatch = mimeType.match(/rate=(\d+)/);
+                const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                const pcmBuffer = base64ToArrayBuffer(audioData);
+                const pcm16 = new Int16Array(pcmBuffer);
+                const wavBlob = pcmToWav(pcm16, sampleRate);
+
+                // Giải phóng URL cũ để tránh rò rỉ bộ nhớ
+                if (currentAudioUrl) {
+                    URL.revokeObjectURL(currentAudioUrl);
+                }
+
+                currentAudioUrl = URL.createObjectURL(wavBlob);
+                lastGeneratedText = text;
+
+                audioElement.src = currentAudioUrl;
+                audioElement.playbackRate = parseFloat(rateSlider.value);
+                await audioElement.play();
+                setUIState('playing');
+            } catch (error) {
+                showToast(`Không thể tạo giọng đọc AI: ${error.message}`, 'error');
+                setUIState('idle');
+            }
         }
 
         function togglePauseResume() {
-            if (!synth) return;
-            if (synth.speaking && !synth.paused) {
-                synth.pause();
-                setPlaybackState('paused');
-            } else if (synth.paused) {
-                synth.resume();
-                setPlaybackState('speaking');
+            if (!audioElement.src) return;
+            if (audioElement.paused) {
+                audioElement.playbackRate = parseFloat(rateSlider.value);
+                audioElement.play();
+                setUIState('playing');
+            } else {
+                audioElement.pause();
+                setUIState('paused');
             }
         }
 
-        function stopSpeaking() {
-            if (!synth) return;
-            synth.cancel();
-            setPlaybackState('idle');
+        function stopAudio() {
+            audioElement.pause();
+            audioElement.currentTime = 0;
+            setUIState('idle');
+        }
+
+        function downloadAudio() {
+            if (!currentAudioUrl) return;
+            const link = document.createElement('a');
+            link.href = currentAudioUrl;
+            link.download = `giong-doc-ai-${Date.now()}.wav`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
         }
 
         // ============================================================
         // GẮN SỰ KIỆN
         // ============================================================
+        audioElement.addEventListener('ended', () => setUIState('idle'));
+        audioElement.addEventListener('error', () => {
+            showToast('Đã xảy ra lỗi khi phát tệp âm thanh.', 'error');
+            setUIState('idle');
+        });
+
         textInput.addEventListener('input', updateCounts);
-        rateSlider.addEventListener('input', updateSliderLabels);
-        pitchSlider.addEventListener('input', updateSliderLabels);
+        rateSlider.addEventListener('input', updateRate);
 
         btnSample.addEventListener('click', () => {
             textInput.value = SAMPLE_TEXT;
@@ -625,28 +545,23 @@
         });
 
         btnClear.addEventListener('click', () => {
-            stopSpeaking();
+            stopAudio();
             textInput.value = '';
+            lastGeneratedText = '';
             updateCounts();
             textInput.focus();
         });
 
-        btnPlay.addEventListener('click', speakText);
+        btnPlay.addEventListener('click', generateAndPlay);
         btnPause.addEventListener('click', togglePauseResume);
-        btnStop.addEventListener('click', stopSpeaking);
-
-        // Dừng đọc khi người dùng rời hoặc tải lại trang
-        window.addEventListener('beforeunload', () => {
-            if (synth) synth.cancel();
-        });
+        btnStop.addEventListener('click', stopAudio);
+        btnDownload.addEventListener('click', downloadAudio);
 
         // Khởi chạy ban đầu
         window.addEventListener('DOMContentLoaded', () => {
-            renderVoiceProfiles();
-            selectProfile('mc_nam');
             updateCounts();
-            loadVoices();
-            setPlaybackState('idle');
+            updateRate();
+            setUIState('idle');
         });
     </script>
 </body>
